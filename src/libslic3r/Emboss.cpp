@@ -429,7 +429,7 @@ HealedExPolygons Emboss::heal_polygons(const Polygons &shape, bool is_non_zero, 
     // 5 font-unit^2 = 5'000'000 shape-unit^2).
     constexpr double min_glyph_polygon_area = 5e6;
     polygons.erase(std::remove_if(polygons.begin(), polygons.end(),
-        [](const Polygon &p) { return std::abs(p.area()) < min_glyph_polygon_area; }),
+        [min_glyph_polygon_area](const Polygon &p) { return std::abs(p.area()) < min_glyph_polygon_area; }),
         polygons.end());
     
     if (polygons.empty())
