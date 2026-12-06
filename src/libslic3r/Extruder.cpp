@@ -6,6 +6,40 @@ namespace Slic3r {
 double Extruder::m_share_E = 0.;
 double Extruder::m_share_retracted = 0.;
 
+// Index of extruder_id in a retraction vector (retraction_length, retraction_speed,
+// deretraction_speed, retract_length_toolchange). A filament override lays these out
+// per flow-variant slot (filament_flow_step_size, e.g. 2,1,1,1 -> 5 values). Without
+// an override the vector keeps the printer's one value per head.
+// Mirrors PrintApply::filament_slot_extruders(): the first slot owned by the extruder
+// is returned; when no slot belongs to it the index falls back to the last value.
+// ConfigOptionVector::get_at() answers an out-of-range index with the first value,
+// so a past-the-end slot index here would silently read head 0's value.
+size_t retract_value_index(const ConfigBase &config, size_t value_count, unsigned int extruder_id)
+{
+    if (value_count == 0)
+        return 0;
+
+    const ConfigOptionInts *steps = config.option<ConfigOptionInts>("filament_flow_step_size");
+    if (steps == nullptr || steps->values.empty())
+        return std::min<size_t>(extruder_id, value_count - 1);
+
+    const ConfigOptionInts *fmap = config.option<ConfigOptionInts>("filament_map");
+
+    // Walk the filament slots in order. Filament f owns step slots starting at offset;
+    // its owning extruder comes from the filament map when present, else f itself.
+    const size_t n_filaments = std::max(steps->values.size(), fmap != nullptr ? fmap->values.size() : size_t(0));
+    size_t       offset      = 0;
+    for (size_t f = 0; f < n_filaments; ++f) {
+        const size_t step     = (f < steps->values.size()) ? size_t(std::max(1, steps->values[f])) : 1;
+        const size_t extruder = (fmap != nullptr && f < fmap->values.size() && fmap->values[f] > 0) ?
+            size_t(fmap->values[f] - 1) : f;
+        if (extruder == extruder_id)
+            return std::min(offset, value_count - 1);
+        offset += step;
+    }
+    return value_count - 1;
+}
+
 Extruder::Extruder(unsigned int id, GCodeConfig *config, bool share_extruder) :
     m_id(id),
     m_config(config),
