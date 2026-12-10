@@ -324,6 +324,10 @@ void AppConfig::set_defaults()
         set_bool("remember_printer_config", true);
     }
 
+    if (get("reconnect_last_printer_on_startup").empty()) {
+        set_bool("reconnect_last_printer_on_startup", true);
+    }
+
     if (get("auto_calculate_when_filament_change").empty()){
         set_bool("auto_calculate_when_filament_change", true);
     }

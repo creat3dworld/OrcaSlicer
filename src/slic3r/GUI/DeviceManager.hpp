@@ -1116,6 +1116,7 @@ public:
     std::mutex listMutex;
     std::string selected_machine;                               /* dev_id */
     std::string local_selected_machine;                         /* dev_id */
+    bool m_startup_reconnect_done{false};                       /* startup reconnect to the last printer already attempted once */
     std::map<std::string, MachineObject*> localMachineList;     /* dev_id -> MachineObject*, localMachine SSDP   */
     std::map<std::string, MachineObject*> userMachineList;      /* dev_id -> MachineObject*  cloudMachine of User */
 
@@ -1161,6 +1162,7 @@ public:
     // get alive machine
     std::map<std::string, MachineObject*> get_local_machine_list();
     void load_last_machine();
+    void try_startup_reconnect();
 
     std::vector<std::string> subscribe_list_cache;
 

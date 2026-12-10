@@ -6303,6 +6303,10 @@ void DeviceManager::on_machine_alive(std::string json_str)
     catch (...) {
         ;
     }
+
+    // Startup reconnect: the machine lists have just been updated for the
+    // announced device, so this is the first moment a reconnect can run.
+    try_startup_reconnect();
 }
 
 MachineObject* DeviceManager::insert_local_device(const BBLocalMachine& machine, std::string connection_type, std::string bind_state, std::string version, std::string access_code)
@@ -6752,6 +6756,54 @@ std::map<std::string ,MachineObject*> DeviceManager::get_local_machine_list()
     }
 
     return result;
+}
+
+void DeviceManager::try_startup_reconnect()
+{
+    // One attempt per session: once this has run (or a printer is already
+    // selected), later SSDP announcements must never yank a manual
+    // selection back.
+    if (m_startup_reconnect_done)
+        return;
+
+    AppConfig* config = Slic3r::GUI::wxGetApp().app_config;
+    if (!config) {
+        // App config not ready yet; retry on the next announcement.
+        return;
+    }
+
+    if (!config->get_bool("reconnect_last_printer_on_startup")) {
+        BOOST_LOG_TRIVIAL(info) << "Startup reconnect: disabled by preference";
+        m_startup_reconnect_done = true;
+        return;
+    }
+
+    if (get_selected_machine() != nullptr) {
+        // A printer is already selected; nothing to do.
+        m_startup_reconnect_done = true;
+        return;
+    }
+
+    auto all_machines = get_my_machine_list();
+    if (all_machines.empty()) {
+        // Nothing announced yet; retry on the next announcement.
+        return;
+    }
+
+    m_startup_reconnect_done = true;
+
+    // Strict last-printer-only: reconnect only if the remembered last
+    // printer is on the network. No first-available fallback: silently
+    // connecting to a different printer would contradict the
+    // preference's name (unlike load_last_machine() below).
+    const std::string last_machine_id = m_agent ? m_agent->get_user_selected_machine() : "";
+    const auto        last_machine    = all_machines.find(last_machine_id);
+    if (last_machine != all_machines.end()) {
+        BOOST_LOG_TRIVIAL(info) << "Startup reconnect: last printer " << last_machine_id << " found, reconnecting";
+        set_selected_machine(last_machine->second->dev_id);
+    } else {
+        BOOST_LOG_TRIVIAL(info) << "Startup reconnect: last printer " << last_machine_id << " not available, skipping";
+    }
 }
 
 void DeviceManager::load_last_machine()
