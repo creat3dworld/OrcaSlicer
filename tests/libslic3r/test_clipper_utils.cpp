@@ -8,6 +8,7 @@
 #include "libslic3r/ClipperUtils.hpp"
 #include "libslic3r/ExPolygon.hpp"
 #include "libslic3r/SVG.hpp"
+#include "libslic3r/Emboss.hpp"
 
 using namespace Slic3r;
 
@@ -410,5 +411,39 @@ SCENARIO("empty input produces empty output", "[ClipperUtils]") {
             REQUIRE(top_level_islands(empty).empty());
             REQUIRE(simplify_polygons(empty).empty());
         }
+TEST_CASE("Emboss FontFile equality", "[Emboss]")
+{
+    auto make_font = [](std::vector<unsigned char> bytes,
+                        std::vector<Emboss::FontFile::Info> infos) {
+        return Emboss::FontFile(
+            std::make_unique<std::vector<unsigned char>>(std::move(bytes)),
+            std::move(infos));
+    };
+    const Emboss::FontFile::Info info{800, -200, 100, 1000};
+
+    SECTION("identical fonts compare equal")
+    {
+        REQUIRE(make_font({1, 2, 3, 4}, {info}) == make_font({1, 2, 3, 4}, {info}));
+    }
+    SECTION("different metrics compare unequal")
+    {
+        Emboss::FontFile::Info other = info;
+        other.descent = -201;
+        REQUIRE_FALSE(make_font({1, 2, 3, 4}, {info}) == make_font({1, 2, 3, 4}, {other}));
+    }
+    SECTION("different infos count compares unequal")
+    {
+        REQUIRE_FALSE(make_font({1, 2, 3, 4}, {info}) == make_font({1, 2, 3, 4}, {info, info}));
+        REQUIRE_FALSE(make_font({1, 2, 3, 4}, {info, info}) == make_font({1, 2, 3, 4}, {info}));
+    }
+    SECTION("different unit_per_em compares unequal")
+    {
+        Emboss::FontFile::Info other = info;
+        other.unit_per_em = 2048;
+        REQUIRE_FALSE(make_font({1, 2, 3, 4}, {info}) == make_font({1, 2, 3, 4}, {other}));
+    }
+    SECTION("same size and metrics but different bytes compare unequal")
+    {
+        REQUIRE_FALSE(make_font({1, 2, 3, 4}, {info}) == make_font({1, 2, 3, 5}, {info}));
     }
 }
