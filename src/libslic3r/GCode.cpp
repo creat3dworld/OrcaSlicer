@@ -692,10 +692,12 @@ GCodeString WipeTowerIntegration::append_tcr(GCode& gcodegen, const WipeTower::T
     // Z is brought back down to the tower layer after the toolchange (see descend_to_tower_str below).
     // Done before processing change_filament_gcode so its placeholders see the restored Z.
     const bool  lift_for_toolchange = !tcr.priming && (current_z - z) > EPSILON;
-    std::string restore_layer_z_str;
+    // Named apart from restore_layer_z_str above (the placeholder lift): this
+    // direct lift is spliced into the toolchange G-code itself below.
+    std::string lift_for_toolchange_str;
     if (lift_for_toolchange) {
-        restore_layer_z_str = gcodegen.writer().travel_to_z(current_z, "Restore layer Z before toolchange to avoid collision with printed parts", true);
-        check_add_eol(restore_layer_z_str);
+        lift_for_toolchange_str = gcodegen.writer().travel_to_z(current_z, "Restore layer Z before toolchange to avoid collision with printed parts", true);
+        check_add_eol(lift_for_toolchange_str);
     }
 
     // Process the custom change_filament_gcode. If it is empty, provide a simple Tn command to change the filament.
@@ -790,7 +792,7 @@ GCodeString WipeTowerIntegration::append_tcr(GCode& gcodegen, const WipeTower::T
         check_add_eol(toolchange_gcode_str);
 
         // retract before toolchange
-        toolchange_gcode_str = toolchange_retract_str + restore_layer_z_str + toolchange_gcode_str;
+        toolchange_gcode_str = toolchange_retract_str + lift_for_toolchange_str + toolchange_gcode_str;
         // BBS
         {
             // BBS: current position and fan_speed is unclear after interting change_filament_gcode
@@ -835,7 +837,7 @@ GCodeString WipeTowerIntegration::append_tcr(GCode& gcodegen, const WipeTower::T
     if (!custom_gcode_changes_tool(toolchange_gcode_str, gcodegen.writer().toolchange_prefix(), new_extruder_id)) {
         if (lift_for_toolchange && change_filament_gcode.empty() && !toolchange_command.empty()) {
             // No custom change_filament_gcode: lift around the bare Tn command as well.
-            toolchange_gcode_str += restore_layer_z_str + toolchange_command;
+            toolchange_gcode_str += lift_for_toolchange_str + toolchange_command;
             std::string descend_to_tower_str = gcodegen.writer().travel_to_z(z, "Restore wipe tower layer Z after toolchange", true);
             check_add_eol(descend_to_tower_str);
             toolchange_gcode_str += descend_to_tower_str;

@@ -3,19 +3,6 @@
 
 namespace Slic3r {
 
-size_t retract_value_index(const ConfigBase &config, size_t value_count, unsigned int extruder_id)
-{
-    const auto *steps = config.option<ConfigOptionInts>("filament_flow_step_size");
-    if (steps == nullptr || steps->values.empty())
-        return extruder_id;
-    size_t slots = 0;
-    for (int step : steps->values)
-        slots += size_t(std::max(1, step));
-    if (value_count != slots)
-        return extruder_id;
-    return get_config_idx(config, ConfigFlowDomain::Filament, extruder_id);
-}
-
 double Extruder::m_share_E = 0.;
 double Extruder::m_share_retracted = 0.;
 
